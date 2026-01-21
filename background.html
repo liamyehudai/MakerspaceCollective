@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creative Studio Rain - Diagonal Lattice</title>
+    <!-- Font Awesome Free 6.4.0 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #ffffff;
+            color: #202124;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* Dark Mode Styles */
+        body.dark-mode {
+            background-color: #202124;
+            color: #e8eaed;
+        }
+
+        #container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .item {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            will-change: transform;
+        }
+
+        /* Target the SVG that FontAwesome generates */
+        .icon-wrapper {
+            display: inline-block;
+            /* Use a CSS variable for duration so we can control it via JS */
+            /* Default 12s corresponds to rotation speed 0.5 (6 / 0.5 = 12) */
+            animation: spin var(--spin-duration, 12s) linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* GUI Controls Styling */
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            width: 220px;
+            border: 1px solid rgba(0,0,0,0.05);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* Dark Mode for Controls */
+        body.dark-mode #controls {
+            background: rgba(32, 33, 36, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #5f6368;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        body.dark-mode label {
+            color: #e8eaed;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #4285F4;
+        }
+
+        /* Toggle Switch Styling */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 2px;
+            bottom: 2px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #4285F4;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+        
+        span.value-display {
+            color: #4285F4;
+        }
+        
+        body.dark-mode span.value-display {
+            color: #8ab4f8;
+        }
+    </style>
+</head>
+<body>
+
+<!-- GUI Controls -->
+<div id="controls">
+    <div class="control-group">
+        <label>Fall Speed <span id="val-speed" class="value-display">0.5</span></label>
+        <input type="range" id="input-speed" min="0" max="5" step="0.1" value="0.5">
+    </div>
+    <div class="control-group">
+        <label>Grid Scale <span id="val-scale" class="value-display">1.4</span></label>
+        <input type="range" id="input-scale" min="0.4" max="2.0" step="0.1" value="1.4">
+    </div>
+    <div class="control-group">
+        <label>Rotation Speed <span id="val-rotation" class="value-display">0.5</span></label>
+        <input type="range" id="input-rotation" min="0.1" max="5" step="0.1" value="0.5">
+    </div>
+    <div class="control-group">
+        <label>
+            Dark Mode
+            <label class="toggle-switch">
+                <input type="checkbox" id="input-darkmode">
+                <span class="slider"></span>
+            </label>
+        </label>
+    </div>
+</div>
+
+<div id="container"></div>
+
+<script>
+    // Configuration Constants
+    const COLORS = ['#4285F4', '#DB4437', '#F4B400', '#0F9D58'];
+    const CONTAINER = document.getElementById('container');
+    
+    // Base dimensions (at scale 1.0)
+    const BASE_GRID_SPACING_X = 120; 
+    const BASE_ROW_HEIGHT = 80;      
+    const BASE_ITEM_SIZE = 36;       
+
+    // Dynamic State
+    let fallSpeed = 0.5;
+    let gridScale = 1.4;
+    
+    // Icon Library
+    const ICONS = [
+        'fa-solid fa-hammer', 'fa-solid fa-wrench', 'fa-solid fa-pencil', 
+        'fa-solid fa-camera', 'fa-solid fa-lightbulb', 'fa-solid fa-gear', 
+        'fa-solid fa-paintbrush', 'fa-solid fa-scissors', 'fa-solid fa-ruler-combined', 
+        'fa-solid fa-code', 'fa-solid fa-palette', 'fa-solid fa-microchip', 
+        'fa-solid fa-bolt', 'fa-solid fa-computer-mouse', 'fa-solid fa-eye', 
+        'fa-solid fa-compass-drafting', 'fa-solid fa-rocket', 'fa-solid fa-cloud-arrow-up', 
+        'fa-solid fa-floppy-disk', 'fa-solid fa-lock', 'fa-solid fa-keyboard', 
+        'fa-solid fa-battery-full', 'fa-solid fa-flask', 'fa-solid fa-wand-magic-sparkles', 
+        'fa-solid fa-compass', 'fa-solid fa-thumbtack', 'fa-solid fa-tag', 
+        'fa-solid fa-folder', 'fa-solid fa-pen-nib', 'fa-solid fa-tablet-screen-button', 
+        'fa-solid fa-gamepad', 'fa-solid fa-mug-hot'
+    ];
+
+    let items = [];
+    let totalGridHeight = 0;
+    let effectiveRowHeight = 0;
+
+    // --- Core Logic ---
+
+    function initGrid() {
+        // Clear existing
+        CONTAINER.innerHTML = '';
+        items = [];
+
+        // Calculate scaled dimensions
+        const spacingX = BASE_GRID_SPACING_X * gridScale;
+        effectiveRowHeight = BASE_ROW_HEIGHT * gridScale;
+        const itemSize = BASE_ITEM_SIZE * gridScale;
+
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+
+        // Calculate rows and cols to cover screen + buffer
+        const cols = Math.ceil(viewportWidth / spacingX) + 2;
+        let rows = Math.ceil(viewportHeight / effectiveRowHeight) + 4;
+
+        // Ensure even number of rows for correct stagger alignment when looping
+        if (rows % 2 !== 0) rows++;
+
+        totalGridHeight = rows * effectiveRowHeight;
+
+        // Generate Grid
+        for (let r = -2; r < rows - 2; r++) { 
+            for (let c = -1; c < cols; c++) {
+                createItem(r, c, spacingX, effectiveRowHeight, itemSize);
+            }
+        }
+    }
+
+    function createItem(row, col, spacingX, rowHeight, size) {
+        const el = document.createElement('div');
+        el.classList.add('item');
+        
+        // Set size explicitly based on scale
+        el.style.width = `${size * 1.5}px`; // Wrapper slightly larger than icon
+        el.style.height = `${size * 1.5}px`;
+
+        // Logic for Diagonal Lattice (Staggered Grid)
+        let x = col * spacingX;
+        if (row % 2 !== 0) {
+            x += spacingX / 2;
+        }
+        x -= 50; // Center offset
+
+        let y = row * rowHeight;
+
+        // Visual properties
+        const randomIconClass = ICONS[Math.floor(Math.random() * ICONS.length)];
+        const randomColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+
+        const wrapper = document.createElement('span');
+        wrapper.className = 'icon-wrapper';
+        
+        const icon = document.createElement('i');
+        icon.className = randomIconClass;
+        icon.style.color = randomColor;
+        icon.style.fontSize = `${size}px`;
+
+        wrapper.appendChild(icon);
+        el.appendChild(wrapper);
+        CONTAINER.appendChild(el);
+
+        items.push({
+            el: el,
+            x: x,
+            y: y
+        });
+
+        updateItemPosition(items[items.length - 1]);
+    }
+
+    function updateItemPosition(item) {
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+    }
+
+    // Animation Loop
+    function animate() {
+        items.forEach(item => {
+            item.y += fallSpeed;
+
+            // Infinite loop logic
+            const buffer = 200 * gridScale; 
+            
+            if (item.y > window.innerHeight + buffer) {
+                 item.y -= totalGridHeight;
+            }
+        });
+
+        items.forEach(updateItemPosition);
+        requestAnimationFrame(animate);
+    }
+
+    // --- GUI Event Listeners ---
+
+    const speedInput = document.getElementById('input-speed');
+    const scaleInput = document.getElementById('input-scale');
+    const rotInput = document.getElementById('input-rotation');
+    const darkModeInput = document.getElementById('input-darkmode');
+    
+    const valSpeed = document.getElementById('val-speed');
+    const valScale = document.getElementById('val-scale');
+    const valRot = document.getElementById('val-rotation');
+
+    // Fall Speed
+    speedInput.addEventListener('input', (e) => {
+        fallSpeed = parseFloat(e.target.value);
+        valSpeed.textContent = fallSpeed.toFixed(1);
+    });
+
+    // Grid Scale (Requires Re-init)
+    scaleInput.addEventListener('input', (e) => {
+        gridScale = parseFloat(e.target.value);
+        valScale.textContent = gridScale.toFixed(1);
+        initGrid(); // Re-generate grid immediately
+    });
+
+    // Rotation Speed (Updates CSS Variable)
+    rotInput.addEventListener('input', (e) => {
+        const speed = parseFloat(e.target.value);
+        valRot.textContent = speed.toFixed(1);
+        
+        // Base duration is 6s. Higher speed = Lower duration.
+        // Speed 1 = 6s, Speed 2 = 3s, Speed 0.5 = 12s
+        const newDuration = 6 / speed;
+        document.documentElement.style.setProperty('--spin-duration', `${newDuration}s`);
+    });
+
+    // Dark Mode Toggle
+    darkModeInput.addEventListener('change', (e) => {
+        document.body.classList.toggle('dark-mode', e.target.checked);
+    });
+
+    // Handle Resize
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            initGrid();
+        }, 200);
+    });
+
+    // Start
+    initGrid();
+    requestAnimationFrame(animate);
+
+</script>
+</body>
+</html>

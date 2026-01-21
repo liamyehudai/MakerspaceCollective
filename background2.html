@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creative Studio Rain - Diagonal Lattice</title>
+    <!-- Font Awesome Free 6.4.0 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: #ffffff;
+            color: #202124;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* Dark Mode Styles */
+        body.dark-mode {
+            background-color: #202124;
+            color: #e8eaed;
+        }
+
+        /* --- LAYER 1: GRID BACKGROUND --- */
+        #container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: filter 0.3s ease;
+            z-index: 0;
+        }
+
+        /* --- LAYER 2: OVERLAY FADE (GRID) --- */
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 500;
+            transition: background-color 0.3s ease;
+        }
+
+        body.dark-mode #overlay {
+            background-color: #202124;
+        }
+
+        /* --- LAYER 3: RANDOM RAIN --- */
+        #rain-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 600; /* Above overlay */
+        }
+
+        /* --- LAYER 4: RAIN OVERLAY FADE (NEW) --- */
+        #rain-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            opacity: 0.35;
+            pointer-events: none;
+            z-index: 700; /* Above rain */
+            transition: background-color 0.3s ease;
+        }
+
+        body.dark-mode #rain-overlay {
+            background-color: #202124;
+        }
+
+        /* Grid Items */
+        .item {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            will-change: transform;
+        }
+
+        .icon-wrapper {
+            display: inline-block;
+            animation: spin var(--spin-duration, 12s) linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Rain Items (Foreground) */
+        .rain-item {
+            position: absolute;
+            top: -100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            will-change: transform, top;
+            opacity: 0.9;
+        }
+
+        /* Rain Rotation (Optimized to use CSS Variables instead of injecting rules) */
+        .rain-item i {
+            animation: spin var(--rain-rot-speed, 5s) linear infinite var(--rain-rot-dir, normal);
+        }
+
+        @keyframes rain-fall {
+            0% { top: -100px; }
+            100% { top: 110vh; }
+        }
+
+        /* GUI Controls Styling */
+        #controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            width: 220px;
+            border: 1px solid rgba(0,0,0,0.05);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        body.dark-mode #controls {
+            background: rgba(32, 33, 36, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+        .control-group:last-child { margin-bottom: 0; }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #5f6368;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        body.dark-mode label { color: #e8eaed; }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #4285F4;
+        }
+
+        /* Toggle Switch Styling */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+        }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px; width: 16px;
+            left: 2px; bottom: 2px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #4285F4; }
+        input:checked + .slider:before { transform: translateX(20px); }
+        
+        span.value-display { color: #4285F4; }
+        body.dark-mode span.value-display { color: #8ab4f8; }
+    </style>
+</head>
+<body>
+
+<!-- GUI Controls -->
+<div id="controls">
+    <div class="control-group">
+        <label>Grid Fall Speed <span id="val-speed" class="value-display">0.5</span></label>
+        <input type="range" id="input-speed" min="0" max="5" step="0.1" value="0.5">
+    </div>
+    <div class="control-group">
+        <label>Grid Scale <span id="val-scale" class="value-display">1.4</span></label>
+        <input type="range" id="input-scale" min="0.4" max="2.0" step="0.1" value="1.4">
+    </div>
+    <div class="control-group">
+        <label>Grid Rot Speed <span id="val-rotation" class="value-display">0.5</span></label>
+        <input type="range" id="input-rotation" min="0.1" max="5" step="0.1" value="0.5">
+    </div>
+    <hr style="border: 0; border-top: 1px solid rgba(0,0,0,0.1); margin: 15px 0;">
+    <div class="control-group">
+        <label>Grid Fade <span id="val-overlay" class="value-display">0%</span></label>
+        <input type="range" id="input-overlay" min="0" max="1" step="0.05" value="0">
+    </div>
+    <div class="control-group">
+        <label>Rain Fade <span id="val-rain-overlay" class="value-display">35%</span></label>
+        <input type="range" id="input-rain-overlay" min="0" max="1" step="0.05" value="0.35">
+    </div>
+    <div class="control-group">
+        <label>
+            Low Saturation
+            <label class="toggle-switch">
+                <input type="checkbox" id="input-saturation">
+                <span class="slider"></span>
+            </label>
+        </label>
+    </div>
+    <div class="control-group">
+        <label>
+            Dark Mode
+            <label class="toggle-switch">
+                <input type="checkbox" id="input-darkmode">
+                <span class="slider"></span>
+            </label>
+        </label>
+    </div>
+</div>
+
+<!-- Layers -->
+<div id="container"></div>      <!-- Bottom: Lattice Grid -->
+<div id="overlay"></div>        <!-- Middle 1: Grid Fade -->
+<div id="rain-container"></div> <!-- Middle 2: Random Rain -->
+<div id="rain-overlay"></div>   <!-- Top: Rain Fade -->
+
+<script>
+    // Configuration Constants
+    const COLORS = ['#4285F4', '#DB4437', '#F4B400', '#0F9D58'];
+    const CONTAINER = document.getElementById('container');
+    const OVERLAY = document.getElementById('overlay');
+    const RAIN_CONTAINER = document.getElementById('rain-container');
+    const RAIN_OVERLAY = document.getElementById('rain-overlay');
+    
+    // Icon Library
+    const ICONS = [
+        'fa-solid fa-hammer', 'fa-solid fa-wrench', 'fa-solid fa-pencil', 
+        'fa-solid fa-camera', 'fa-solid fa-lightbulb', 'fa-solid fa-gear', 
+        'fa-solid fa-paintbrush', 'fa-solid fa-scissors', 'fa-solid fa-ruler-combined', 
+        'fa-solid fa-code', 'fa-solid fa-palette', 'fa-solid fa-microchip', 
+        'fa-solid fa-bolt', 'fa-solid fa-computer-mouse', 'fa-solid fa-eye', 
+        'fa-solid fa-compass-drafting', 'fa-solid fa-rocket', 'fa-solid fa-cloud-arrow-up', 
+        'fa-solid fa-floppy-disk', 'fa-solid fa-lock', 'fa-solid fa-keyboard', 
+        'fa-solid fa-battery-full', 'fa-solid fa-flask', 'fa-solid fa-wand-magic-sparkles', 
+        'fa-solid fa-compass', 'fa-solid fa-thumbtack', 'fa-solid fa-tag', 
+        'fa-solid fa-folder', 'fa-solid fa-pen-nib', 'fa-solid fa-tablet-screen-button', 
+        'fa-solid fa-gamepad', 'fa-solid fa-mug-hot'
+    ];
+
+    // --- GRID SYSTEM STATE ---
+    const BASE_GRID_SPACING_X = 120; 
+    const BASE_ROW_HEIGHT = 80;      
+    const BASE_ITEM_SIZE = 36;       
+    let fallSpeed = 0.5;
+    let gridScale = 1.4;
+    let items = [];
+    let totalGridHeight = 0;
+    let effectiveRowHeight = 0;
+
+    // --- RAIN SYSTEM STATE ---
+    const RAIN_MAX_ITEMS = 60;
+    const RAIN_SPAWN_RATE = 300;
+
+    // ==========================================
+    // SYSTEM 1: DIAGONAL LATTICE (BACKGROUND)
+    // ==========================================
+
+    function initGrid() {
+        CONTAINER.innerHTML = '';
+        items = [];
+        const spacingX = BASE_GRID_SPACING_X * gridScale;
+        effectiveRowHeight = BASE_ROW_HEIGHT * gridScale;
+        const itemSize = BASE_ITEM_SIZE * gridScale;
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        const cols = Math.ceil(viewportWidth / spacingX) + 2;
+        let rows = Math.ceil(viewportHeight / effectiveRowHeight) + 4;
+        if (rows % 2 !== 0) rows++;
+        totalGridHeight = rows * effectiveRowHeight;
+
+        for (let r = -2; r < rows - 2; r++) { 
+            for (let c = -1; c < cols; c++) {
+                createGridItem(r, c, spacingX, effectiveRowHeight, itemSize);
+            }
+        }
+    }
+
+    function createGridItem(row, col, spacingX, rowHeight, size) {
+        const el = document.createElement('div');
+        el.classList.add('item');
+        el.style.width = `${size * 1.5}px`;
+        el.style.height = `${size * 1.5}px`;
+
+        let x = col * spacingX;
+        if (row % 2 !== 0) x += spacingX / 2;
+        x -= 50;
+        let y = row * rowHeight;
+
+        const randomIconClass = ICONS[Math.floor(Math.random() * ICONS.length)];
+        const randomColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+
+        const wrapper = document.createElement('span');
+        wrapper.className = 'icon-wrapper';
+        const icon = document.createElement('i');
+        icon.className = randomIconClass;
+        icon.style.color = randomColor;
+        icon.style.fontSize = `${size}px`;
+
+        wrapper.appendChild(icon);
+        el.appendChild(wrapper);
+        CONTAINER.appendChild(el);
+
+        items.push({ el: el, x: x, y: y });
+        updateGridItemPosition(items[items.length - 1]);
+    }
+
+    function updateGridItemPosition(item) {
+        item.el.style.transform = `translate3d(${item.x}px, ${item.y}px, 0)`;
+    }
+
+    // ==========================================
+    // SYSTEM 2: RANDOM RAIN (FOREGROUND)
+    // ==========================================
+
+    function spawnRainItem() {
+        if (RAIN_CONTAINER.childElementCount > RAIN_MAX_ITEMS) return;
+
+        const el = document.createElement('div');
+        el.classList.add('rain-item');
+
+        const randomIconClass = ICONS[Math.floor(Math.random() * ICONS.length)];
+        const randomColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+        const randomSize = Math.floor(Math.random() * (40 - 20 + 1)) + 20; 
+        const randomLeft = Math.random() * 95; 
+        const duration = Math.random() * (15 - 5) + 5; 
+        
+        // Rotation Props
+        const rotationDirection = Math.random() > 0.5 ? 'normal' : 'reverse';
+        const rotationSpeedDuration = Math.random() * (10 - 2) + 2; // 2s to 10s rotation
+
+        // Create Icon
+        const icon = document.createElement('i');
+        icon.className = randomIconClass;
+        icon.style.color = randomColor;
+        icon.style.fontSize = `${randomSize}px`;
+        
+        // Use CSS variables for specific rotation logic to avoid generating infinite Keyframes
+        icon.style.setProperty('--rain-rot-speed', `${rotationSpeedDuration}s`);
+        icon.style.setProperty('--rain-rot-dir', rotationDirection);
+
+        el.appendChild(icon);
+        el.style.left = `${randomLeft}vw`;
+        
+        // Apply falling animation
+        el.style.animation = `rain-fall ${duration}s linear forwards`;
+        
+        el.addEventListener('animationend', () => {
+            el.remove();
+        });
+
+        RAIN_CONTAINER.appendChild(el);
+    }
+
+    // ==========================================
+    // MAIN LOOP & EVENTS
+    // ==========================================
+
+    function animate() {
+        // Update Grid Positions
+        items.forEach(item => {
+            item.y += fallSpeed;
+            const buffer = 200 * gridScale; 
+            if (item.y > window.innerHeight + buffer) {
+                 item.y -= totalGridHeight;
+            }
+        });
+        items.forEach(updateGridItemPosition);
+        requestAnimationFrame(animate);
+    }
+
+    // Controls
+    const speedInput = document.getElementById('input-speed');
+    const scaleInput = document.getElementById('input-scale');
+    const rotInput = document.getElementById('input-rotation');
+    const overlayInput = document.getElementById('input-overlay');
+    const rainOverlayInput = document.getElementById('input-rain-overlay');
+    const saturationInput = document.getElementById('input-saturation');
+    const darkModeInput = document.getElementById('input-darkmode');
+    
+    speedInput.addEventListener('input', (e) => {
+        fallSpeed = parseFloat(e.target.value);
+        document.getElementById('val-speed').textContent = fallSpeed.toFixed(1);
+    });
+
+    scaleInput.addEventListener('input', (e) => {
+        gridScale = parseFloat(e.target.value);
+        document.getElementById('val-scale').textContent = gridScale.toFixed(1);
+        initGrid();
+    });
+
+    rotInput.addEventListener('input', (e) => {
+        const speed = parseFloat(e.target.value);
+        document.getElementById('val-rotation').textContent = speed.toFixed(1);
+        const newDuration = 6 / speed;
+        document.documentElement.style.setProperty('--spin-duration', `${newDuration}s`);
+    });
+
+    overlayInput.addEventListener('input', (e) => {
+        const opacity = parseFloat(e.target.value);
+        OVERLAY.style.opacity = opacity;
+        document.getElementById('val-overlay').textContent = Math.round(opacity * 100) + '%';
+    });
+    
+    rainOverlayInput.addEventListener('input', (e) => {
+        const opacity = parseFloat(e.target.value);
+        RAIN_OVERLAY.style.opacity = opacity;
+        document.getElementById('val-rain-overlay').textContent = Math.round(opacity * 100) + '%';
+    });
+
+    saturationInput.addEventListener('change', (e) => {
+        // Apply filter to both container and rain
+        const filter = e.target.checked ? 'saturate(0.2)' : 'saturate(1)';
+        CONTAINER.style.filter = filter;
+        RAIN_CONTAINER.style.filter = filter;
+    });
+
+    darkModeInput.addEventListener('change', (e) => {
+        document.body.classList.toggle('dark-mode', e.target.checked);
+    });
+
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            initGrid();
+        }, 200);
+    });
+
+    // Start Up
+    initGrid();
+    requestAnimationFrame(animate);
+    
+    // Start Rain Spawner
+    // Pre-populate a few rain drops
+    for(let i=0; i<15; i++) {
+        setTimeout(spawnRainItem, Math.random() * 3000); 
+    }
+    setInterval(spawnRainItem, RAIN_SPAWN_RATE);
+
+</script>
+</body>
+</html>
